@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日宣传任务打卡系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{--primary:#1677ff;--primary-light:#e8f3ff;--success:#52c41a;--success-light:#f6ffed;--warning:#faad14;--warning-light:#fffbe6;--danger:#ff4d4f;--danger-light:#fff2f0;--gray:#8c8c8c;--bg:#f5f6fa;--card:#fff;--border:#e8e8e8;--text:#262626;--text-sub:#595959}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.header{background:linear-gradient(135deg,#1677ff,#0958d9);color:#fff;padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(22,119,255,.3)}
+.header-title{font-size:18px;font-weight:600}
+.header-right{display:flex;align-items:center;gap:14px;font-size:13px;opacity:.9}
+.api-status{display:flex;align-items:center;gap:5px;font-size:12px}
+.api-dot{width:8px;height:8px;border-radius:50%;background:#fff;opacity:.4}
+.api-dot.on{background:#73d13d;opacity:1}
+.api-dot.err{background:#ff7875;opacity:1}
+.online-badge{background:rgba(255,255,255,.2);padding:3px 10px;border-radius:20px}
+.refresh-hint{font-size:11px;opacity:.8}
+.tabs{display:flex;background:var(--card);border-bottom:2px solid var(--border);padding:0 24px;overflow-x:auto}
+.tab-item{padding:14px 18px;font-size:14px;cursor:pointer;color:var(--text-sub);border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .2s;user-select:none;white-space:nowrap}
+.tab-item.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+.tab-item:hover:not(.active){color:var(--text)}
+.tab-content{display:none;padding:20px 24px;max-width:1200px;margin:0 auto}
+.tab-content.active{display:block}
+.card{background:var(--card);border-radius:12px;padding:20px;box-shadow:0 1px 4px rgba(0,0,0,.06);margin-bottom:16px}
+.card-title{font-size:15px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:6px}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.sc{border-radius:12px;padding:18px 16px;display:flex;flex-direction:column;gap:4px}
+.sc.blue{background:var(--primary-light);border:1px solid #91caff}
+.sc.green{background:var(--success-light);border:1px solid #b7eb8f}
+.sc.red{background:var(--danger-light);border:1px solid #ffa39e}
+.sc.orange{background:var(--warning-light);border:1px solid #ffe58f}
+.sc .lbl{font-size:12px;color:var(--text-sub)}
+.sc .val{font-size:28px;font-weight:700;line-height:1.2}
+.sc.blue .val{color:var(--primary)}.sc.green .val{color:var(--success)}.sc.red .val{color:var(--danger)}.sc.orange .val{color:var(--warning)}
+.sc .sub{font-size:11px;color:var(--gray)}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fg2{grid-column:1/-1}
+.fgi{display:flex;flex-direction:column;gap:6px}
+.fgi label{font-size:13px;font-weight:500;color:var(--text-sub)}
+.fgi label .req{color:var(--danger);margin-left:2px}
+.fgi input,.fgi select,.fgi textarea{border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px;color:var(--text);background:#fafafa;transition:all .2s;font-family:inherit}
+.fgi input:focus,.fgi select:focus,.fgi textarea:focus{outline:none;border-color:var(--primary);background:#fff;box-shadow:0 0 0 3px rgba(22,119,255,.1)}
+.upload-area{border:2px dashed #d9d9d9;border-radius:10px;padding:28px 20px;text-align:center;cursor:pointer;transition:all .2s;background:#fafafa;position:relative}
+.upload-area:hover{border-color:var(--primary);background:var(--primary-light)}
+.upload-area.has-file{border-color:var(--success);background:var(--success-light)}
+.upload-area input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:32px;margin-bottom:8px}
+.upload-text{font-size:14px;color:var(--text-sub)}
+.upload-hint{font-size:12px;color:var(--gray);margin-top:4px}
+.preview-img{max-height:180px;max-width:100%;border-radius:8px;object-fit:contain;margin-top:10px;display:none}
+.type-select{display:flex;gap:8px;flex-wrap:wrap}
+.type-btn{flex:0 0 calc(33.333% - 6px);min-width:100px;border:2px solid var(--border);border-radius:10px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .2s;background:#fafafa;font-size:13px;color:var(--text-sub)}
+.type-btn:hover{border-color:var(--primary);color:var(--primary)}
+.type-btn.sel{border-color:var(--primary);background:var(--primary-light);color:var(--primary);font-weight:600}
+.type-btn .ti{font-size:22px;display:block;margin-bottom:4px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 24px;border-radius:8px;border:none;cursor:pointer;font-size:14px;font-weight:500;transition:all .2s;font-family:inherit}
+.btn-p{background:var(--primary);color:#fff}
+.btn-p:hover{background:#0958d9;box-shadow:0 4px 12px rgba(22,119,255,.4)}
+.btn-p:disabled{background:#ccc;cursor:not-allowed;box-shadow:none}
+.btn-o{background:#fff;color:var(--primary);border:1px solid var(--primary)}
+.btn-o:hover{background:var(--primary-light)}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:6px}
+.tw{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead tr{background:#fafafa}
+th{padding:12px 14px;text-align:left;color:var(--text-sub);font-weight:600;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:12px 14px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafafe}
+.badge{display:inline-flex;align-items:center;gap:3px;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:500}
+.bs{background:#f6ffed;color:#389e0d;border:1px solid #b7eb8f}
+.bw{background:#fff7e6;color:#d46b08;border:1px solid #ffd591}
+.be{background:#fff2f0;color:#cf1322;border:1px solid #ffa39e}
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.chart-wrap{position:relative;height:250px}
+.fb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.fb input,.fb select{border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:13px;color:var(--text);background:#fff}
+.fb input:focus,.fb select:focus{outline:none;border-color:var(--primary)}
+.empty{text-align:center;padding:48px 20px;color:var(--gray)}
+.empty-icon{font-size:48px;margin-bottom:12px}
+.empty-text{font-size:14px}
+.pb{background:#f0f0f0;border-radius:4px;height:8px;overflow:hidden}
+.pf{height:100%;border-radius:4px;transition:width .6s ease}
+.thumb{width:48px;height:48px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid var(--border)}
+.no-img{width:48px;height:48px;background:#f0f0f0;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:18px;color:#bbb}
+.etags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.etag{background:var(--primary-light);color:var(--primary);padding:4px 10px;border-radius:20px;font-size:12px;display:inline-flex;align-items:center;gap:4px}
+.etag .del{cursor:pointer;opacity:.5}
+.etag .del:hover{opacity:1;color:var(--danger)}
+.dept-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f5f5f5}
+.dept-row:last-child{border-bottom:none}
+.dept-name{min-width:80px;font-size:13px;font-weight:500}
+.dept-prog{flex:1}
+.dept-cnt{font-size:12px;color:var(--gray);min-width:60px;text-align:right}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;display:none;align-items:center;justify-content:center}
+.lightbox.open{display:flex}
+.lightbox img{max-width:90vw;max-height:90vh;border-radius:10px}
+.lb-close{position:absolute;top:20px;right:24px;font-size:32px;color:#fff;cursor:pointer}
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(80px);background:#333;color:#fff;padding:12px 24px;border-radius:24px;font-size:14px;z-index:9999;transition:all .3s;opacity:0;pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.toast.success{background:var(--success)}
+.toast.error{background:var(--danger)}
+.loading-overlay{position:fixed;inset:0;background:rgba(255,255,255,.8);z-index:9998;display:none;align-items:center;justify-content:center}
+.loading-overlay.show{display:flex}
+.loading-spinner{width:40px;height:40px;border:3px solid #f3f3f3;border-top:3px solid var(--primary);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+@media(max-width:768px){.stat-row{grid-template-columns:repeat(2,1fr)}.chart-row{grid-template-columns:1fr}.fg{grid-template-columns:1fr}.tabs{padding:0 12px}.tab-content{padding:14px 12px}}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+</div>
+
+<div class="header">
+  <div class="header-title">📢 每日宣传任务打卡系统</div>
+  <div class="header-right">
+    <div class="api-status"><div class="api-dot" id="apiDot"></div><span id="apiLabel">连接中...</span></div>
+    <div class="online-badge">👥 员工：<span id="empCount">-</span> 人</div>
+    <div class="refresh-hint" id="refreshHint">自动刷新中...</div>
+    <div id="hDate" style="font-size:13px;opacity:.85"></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab-item active" onclick="tab('dashboard')">📊 每日统计</div>
+  <div class="tab-item" onclick="tab('checkin')">✅ 任务打卡</div>
+  <div class="tab-item" onclick="tab('records')">📋 打卡记录</div>
+  <div class="tab-item" onclick="tab('employees')">👥 员工管理</div>
+</div>
+
+<!-- 统计看板 -->
+<div class="tab-content active" id="tab-dashboard">
+  <div class="fb">
+    <span style="font-size:14px;font-weight:600">📅 统计日期：</span>
+    <input type="date" id="dashDate" onchange="renderDash()">
+    <button class="btn btn-o btn-sm" onclick="setToday('dashDate',renderDash)">今日</button>
+    <button class="btn btn-p btn-sm" onclick="exportReport()">📥 导出报表</button>
+  </div>
+  <div class="stat-row" id="statCards"></div>
+  <div class="card">
+    <div class="card-title">🎯 整体完成进度</div>
+    <div id="overallProg"></div>
+  </div>
+  <div class="chart-row">
+    <div class="card"><div class="card-title">📊 任务类型分布</div><div class="chart-wrap"><canvas id="typeChart"></canvas></div></div>
+    <div class="card"><div class="card-title">📈 本周完成趋势</div><div class="chart-wrap"><canvas id="trendChart"></canvas></div></div>
+  </div>
+  <div class="card"><div class="card-title">🏢 部门完成进度</div><div id="deptProg"></div></div>
+  <div class="card">
+    <div class="card-title">📝 当日打卡明细</div>
+    <div class="tw"><table><thead><tr><th>姓名</th><th>部门</th><th>宣传方式</th><th>完成时间</th><th>截图</th><th>备注</th><th>状态</th></tr></thead><tbody id="dashTb"></tbody></table></div>
+    <div id="dashEmpty" class="empty" style="display:none"><div class="empty-icon">📭</div><div class="empty-text">暂无打卡记录</div></div>
+  </div>
+</div>
+
+<!-- 打卡 -->
+<div class="tab-content" id="tab-checkin">
+  <div class="card">
+    <div class="card-title">✏️ 填写打卡信息</div>
+    <div class="fg">
+      <div class="fgi">
+        <label>姓名 <span class="req">*</span></label>
+        <input type="text" id="ci_name" placeholder="请输入姓名" list="nameList" oninput="onNameInput()">
+        <datalist id="nameList"></datalist>
+      </div>
+      <div class="fgi">
+        <label>部门 <span class="req">*</span></label>
+        <select id="ci_dept"><option value="">请选择部门</option></select>
+      </div>
+      <div class="fgi">
+        <label>打卡日期 <span class="req">*</span></label>
+        <input type="date" id="ci_date">
+      </div>
+      <div class="fgi fg2">
+        <label>宣传方式 <span class="req">*</span></label>
+        <div class="type-select" style="flex-wrap:wrap;gap:8px">
+          <div class="type-btn sel" onclick="selType(this,'朋友圈')"><span class="ti">📱</span>朋友圈</div>
+          <div class="type-btn" onclick="selType(this,'小区群')"><span class="ti">🏘️</span>小区群</div>
+          <div class="type-btn" onclick="selType(this,'抖音/小红书')"><span class="ti">🎵</span>抖音/小红书</div>
+          <div class="type-btn" onclick="selType(this,'微信视频号')"><span class="ti">🎬</span>微信视频号</div>
+          <div class="type-btn" onclick="selType(this,'其他方式')"><span class="ti">💡</span>其他方式</div>
+          <div class="type-btn" onclick="selType(this,'多平台')"><span class="ti">✨</span>多平台</div>
+        </div>
+        <input type="hidden" id="ci_type" value="朋友圈">
+      </div>
+      <div class="fgi fg2">
+        <label>完成截图 <span class="req">*</span></label>
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="ci_img" accept="image/*" onchange="previewImg(this)">
+          <div id="uploadDefault"><div class="upload-icon">📸</div><div class="upload-text">点击或拖拽上传截图</div><div class="upload-hint">支持 JPG、PNG</div></div>
+          <img id="prevImg" class="preview-img" alt="预览">
+        </div>
+      </div>
+      <div class="fgi fg2">
+        <label>备注说明（选填）</label>
+        <textarea id="ci_remark" rows="3" placeholder="可填写宣传内容简述..."></textarea>
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-o" onclick="resetForm()">🔄 重置</button>
+      <button class="btn btn-p" id="submitBtn" onclick="submitCheckin()">✅ 提交打卡</button>
+    </div>
+  </div>
+  <div class="card" id="myStatusCard" style="display:none">
+    <div class="card-title">🌟 我的今日状态</div>
+    <div id="myStatusContent"></div>
+  </div>
+</div>
+
+<!-- 记录 -->
+<div class="tab-content" id="tab-records">
+  <div class="fb">
+    <input type="date" id="recDate" onchange="renderRecs()">
+    <select id="recDept" onchange="renderRecs()"><option value="">全部部门</option></select>
+    <select id="recType" onchange="renderRecs()">
+      <option value="">全部类型</option>
+      <option>朋友圈</option>
+      <option>小区群</option>
+      <option>抖音/小红书</option>
+      <option>微信视频号</option>
+      <option>其他方式</option>
+      <option>多平台</option>
+    </select>
+    <input type="text" id="recKw" placeholder="搜索姓名..." oninput="renderRecs()" style="width:130px">
+    <button class="btn btn-o btn-sm" onclick="setToday('recDate',renderRecs)">今日</button>
+    <button class="btn btn-p btn-sm" onclick="exportCSV()">📥 导出CSV</button>
+  </div>
+  <div class="card" style="padding:0">
+    <div class="tw"><table><thead><tr><th>#</th><th>日期</th><th>姓名</th><th>部门</th><th>方式</th><th>提交时间</th><th>截图</th><th>备注</th><th>操作</th></tr></thead><tbody id="recTb"></tbody></table></div>
+    <div id="recEmpty" class="empty" style="display:none"><div class="empty-icon">📭</div><div class="empty-text">暂无记录</div></div>
+    <div style="padding:12px 16px;font-size:12px;color:var(--gray)" id="recCnt"></div>
+  </div>
+</div>
+
+<!-- 员工管理 -->
+<div class="tab-content" id="tab-employees">
+  <div class="card">
+    <div class="card-title">🏢 部门管理</div>
+    <div style="display:flex;gap:10px;margin-bottom:12px">
+      <input type="text" id="newDept" placeholder="输入部门名称" style="flex:1;border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px">
+      <button class="btn btn-p" onclick="addDept()">➕ 添加部门</button>
+    </div>
+    <div class="etags" id="deptTags"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">👤 员工管理</div>
+    <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <input type="text" id="newEmpName" placeholder="员工姓名" style="width:150px;border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px">
+      <select id="newEmpDept" style="width:150px;border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px"><option value="">选择部门</option></select>
+      <button class="btn btn-p" onclick="addEmp()">➕ 添加员工</button>
+      <button class="btn btn-o" onclick="toggleBatch()">📋 批量导入</button>
+    </div>
+    <div id="batchBox" style="display:none;margin-bottom:14px">
+      <p style="font-size:13px;color:var(--text-sub);margin-bottom:8px">每行格式：<b>姓名,部门</b></p>
+      <textarea id="batchTxt" rows="6" style="width:100%;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:13px;font-family:monospace" placeholder="张三,销售部&#10;李四,市场部"></textarea>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button class="btn btn-o btn-sm" onclick="toggleBatch()">取消</button>
+        <button class="btn btn-p btn-sm" onclick="doBatch()">确认导入</button>
+      </div>
+    </div>
+    <div id="empByDept"></div>
+  </div>
+</div>
+
+<div class="lightbox" id="lb" onclick="closeLb()"><span class="lb-close">✕</span><img id="lbImg" src="" alt=""></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// API 基础 URL（相对路径，自动适配）
+const API_BASE = '/api';
+
+// 全局状态
+var S={departments:[],employees:[],records:[]};
+var selTypeVal='朋友圈';
+var tChart=null,trChart=null;
+var refreshTimer=null;
+
+// 显示/隐藏加载
+function showLoading(show) {
+  document.getElementById('loadingOverlay').classList.toggle('show', show);
+}
+
+// API 请求封装
+async function apiRequest(url, options={}) {
+  const fullUrl = API_BASE + url;
+  try {
+    const response = await fetch(fullUrl, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    });
+    
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: '请求失败' }));
+      throw new Error(error.error || '请求失败');
+    }
+    
+    return await response.json();
+  } catch (error) {
+    console.error('API Error:', error);
+    throw error;
+  }
+}
+
+// 初始化加载数据
+async function initData() {
+  showLoading(true);
+  try {
+    const data = await apiRequest('/init');
+    S.departments = data.departments || [];
+    S.employees = data.employees || [];
+    S.records = data.records || [];
+    
+    // 更新员工数量显示
+    document.getElementById('empCount').textContent = S.employees.length;
+    
+    // 更新 API 状态
+    setAPIStatus(true);
+    
+    // 刷新所有界面
+    refreshAll();
+    
+    // 如果有初始化数据，提示
+    if (data.initResult && data.initResult.initialized) {
+      toast(`已初始化 ${data.initResult.depts} 个部门，${data.initResult.employees} 名员工`);
+    }
+  } catch (error) {
+    setAPIStatus(false);
+    toast('数据加载失败：' + error.message, 'error');
+  } finally {
+    showLoading(false);
+  }
+}
+
+// 设置 API 状态
+function setAPIStatus(connected) {
+  const dot = document.getElementById('apiDot');
+  const label = document.getElementById('apiLabel');
+  dot.className = 'api-dot ' + (connected ? 'on' : 'err');
+  label.textContent = connected ? '已连接' : '连接失败';
+}
+
+// 定时刷新数据
+function startAutoRefresh() {
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(async () => {
+    try {
+      // 只刷新记录数据
+      const today = document.getElementById('dashDate').value || todayStr();
+      const data = await apiRequest('/records?date=' + today);
+      S.records = data.records || [];
+      
+      // 更新界面
+      renderDash();
+      renderRecs();
+      updateMyStatus();
+      
+      document.getElementById('refreshHint').textContent = '上次刷新：' + new Date().toLocaleTimeString('zh-CN');
+    } catch (error) {
+      console.error('Auto refresh error:', error);
+    }
+  }, 30000); // 30秒刷新一次
+}
+
+function todayStr(){return new Date().toISOString().split('T')[0]}
+function nowTime(){return new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}
+function fmtDate(d){if(!d)return'';var p=d.split('-');return p[0]+'年'+p[1]+'月'+p[2]+'日'}
+function ti(t){return t==='朋友圈'?'📱':t==='小区群'?'🏘️':t==='抖音/小红书'?'🎵':t==='微信视频号'?'🎬':t==='其他方式'?'💡':'✨'}
+
+function toast(msg,type){
+  var el=document.getElementById('toast');
+  el.textContent=(type==='success'?'✅ ':type==='error'?'❌ ':'ℹ️ ')+msg;
+  el.className='toast show '+(type||'success');
+  setTimeout(function(){el.className='toast'},2500);
+}
+
+function tab(name){
+  var names=['dashboard','checkin','records','employees'];
+  document.querySelectorAll('.tab-item').forEach(function(t,i){t.classList.toggle('active',names[i]===name)});
+  document.querySelectorAll('.tab-content').forEach(function(t){t.classList.remove('active')});
+  document.getElementById('tab-'+name).classList.add('active');
+  if(name==='dashboard')renderDash();
+  if(name==='records')renderRecs();
+  if(name==='employees')renderEmps();
+}
+
+window.onload=function(){
+  var t=todayStr();
+  document.getElementById('ci_date').value=t;
+  document.getElementById('dashDate').value=t;
+  document.getElementById('recDate').value=t;
+  var days=['周日','周一','周二','周三','周四','周五','周六'];
+  document.getElementById('hDate').textContent=fmtDate(t)+' '+days[new Date().getDay()];
+  
+  // 初始化数据
+  initData();
+  
+  // 启动自动刷新
+  startAutoRefresh();
+};
+
+function setToday(id,cb){document.getElementById(id).value=todayStr();cb()}
+function refreshAll(){refreshSel();renderDash();renderRecs();renderEmps();updateMyStatus()}
+
+function refreshSel(){
+  var depts=S.departments;
+  ['ci_dept','recDept','newEmpDept'].forEach(function(id){
+    var el=document.getElementById(id);if(!el)return;
+    var old=el.value;
+    el.innerHTML=id==='recDept'?'<option value="">全部部门</option>':'<option value="">请选择部门</option>';
+    depts.forEach(function(d){var o=document.createElement('option');o.value=o.textContent=d;el.appendChild(o)});
+    el.value=old;
+  });
+  var dl=document.getElementById('nameList');dl.innerHTML='';
+  S.employees.forEach(function(e){var o=document.createElement('option');o.value=e.name;dl.appendChild(o)});
+}
+
+function selType(el,type){
+  document.querySelectorAll('.type-btn').forEach(function(b){b.classList.remove('sel')});
+  el.classList.add('sel');selTypeVal=type;document.getElementById('ci_type').value=type;
+}
+
+function previewImg(input){
+  var file=input.files[0];if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var img=new Image();
+    img.onload=function(){
+      var canvas=document.createElement('canvas');
+      var maxW=800,scale=img.width>maxW?maxW/img.width:1;
+      canvas.width=img.width*scale;canvas.height=img.height*scale;
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      var dataUrl=canvas.toDataURL('image/jpeg',0.75);
+      var pe=document.getElementById('prevImg');
+      pe.src=dataUrl;pe.style.display='block';
+      document.getElementById('uploadDefault').style.display='none';
+      document.getElementById('uploadArea').classList.add('has-file');
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetForm(){
+  ['ci_name','ci_remark'].forEach(function(id){document.getElementById(id).value=''});
+  document.getElementById('ci_dept').value='';
+  document.getElementById('ci_date').value=todayStr();
+  document.getElementById('ci_img').value='';
+  document.getElementById('prevImg').style.display='none';
+  document.getElementById('uploadDefault').style.display='block';
+  document.getElementById('uploadArea').classList.remove('has-file');
+  selType(document.querySelectorAll('.type-btn')[0],'朋友圈');
+}
+
+async function submitCheckin(){
+  var name=document.getElementById('ci_name').value.trim();
+  var dept=document.getElementById('ci_dept').value;
+  var date=document.getElementById('ci_date').value;
+  var type=selTypeVal;
+  var remark=document.getElementById('ci_remark').value.trim();
+  var imgEl=document.getElementById('prevImg');
+  if(!name){toast('请输入姓名','error');return}
+  if(!dept){toast('请选择部门','error');return}
+  if(!date){toast('请选择日期','error');return}
+  if(!imgEl.src||imgEl.style.display==='none'){toast('请上传完成截图','error');return}
+  
+  var dup=S.records.find(function(r){return r.date===date&&r.name===name});
+  if(dup&&!confirm(name+' 在 '+fmtDate(date)+' 已有记录，是否覆盖？'))return;
+  
+  var btn=document.getElementById('submitBtn');btn.disabled=true;btn.textContent='⏳ 提交中...';
+  
+  try {
+    const result = await apiRequest('/checkin', {
+      method: 'POST',
+      body: JSON.stringify({
+        date: date,
+        name: name,
+        dept: dept,
+        type: type,
+        remark: remark,
+        img: imgEl.src,
+        submitTime: nowTime(),
+      }),
+    });
+    
+    // 更新本地记录
+    if (result.record) {
+      S.records = S.records.filter(function(r){return!(r.date===date&&r.name===name)});
+      S.records.unshift(result.record);
+    }
+    
+    toast('打卡成功！');
+    resetForm();
+    updateMyStatus();
+    renderDash();
+    renderRecs();
+  } catch (error) {
+    toast(error.message || '打卡失败', 'error');
+  } finally {
+    btn.disabled=false;
+    btn.textContent='✅ 提交打卡';
+  }
+}
+
+function onNameInput(){
+  var name=document.getElementById('ci_name').value.trim();
+  if(name){
+    var emp=S.employees.find(function(e){return e.name===name});
+    if(emp){
+      document.getElementById('ci_dept').value=emp.dept;
+    }
+  }
+  updateMyStatus();
+}
+
+function updateMyStatus(){
+  var name=document.getElementById('ci_name').value.trim();
+  var card=document.getElementById('myStatusCard');
+  if(!name){card.style.display='none';return}
+  var r=S.records.find(function(r){return r.date===todayStr()&&r.name===name});
+  card.style.display='block';
+  if(r){
+    document.getElementById('myStatusContent').innerHTML=
+      '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">'+
+      '<span class="badge bs">✅ 今日已完成</span>'+
+      '<span style="font-size:13px;color:var(--text-sub)">方式：<b>'+r.type+'</b></span>'+
+      '<span style="font-size:13px;color:var(--text-sub)">时间：<b>'+r.submit_time+'</b></span>'+
+      (r.img?'<img src="'+r.img+'" class="thumb" onclick="openLb(this.src)">':'')+
+      '</div>';
+  }else{
+    document.getElementById('myStatusContent').innerHTML='<span class="badge bw">⏳ 今日尚未打卡，请及时完成宣传任务</span>';
+  }
+}
+
+function renderDash(){
+  var date=document.getElementById('dashDate').value;
+  var emps=S.employees,depts=S.departments,recs=S.records;
+  var dayRecs=recs.filter(function(r){return r.date===date});
+  var total=emps.length,done=dayRecs.length,rate=total?Math.round(done/total*100):0;
+
+  document.getElementById('statCards').innerHTML=
+    '<div class="sc blue"><div class="lbl">📋 应完成人数</div><div class="val">'+total+'</div><div class="sub">全体员工</div></div>'+
+    '<div class="sc green"><div class="lbl">✅ 已完成人数</div><div class="val">'+done+'</div><div class="sub">已提交截图</div></div>'+
+    '<div class="sc red"><div class="lbl">❌ 未完成人数</div><div class="val">'+(total-done)+'</div><div class="sub">待完成</div></div>'+
+    '<div class="sc orange"><div class="lbl">🎯 当日完成率</div><div class="val">'+rate+'%</div><div class="sub">'+fmtDate(date)+'</div></div>';
+
+  var c=rate>=80?'var(--success)':rate>=50?'var(--warning)':'var(--danger)';
+  var typeStats=[
+    {k:'朋友圈',ico:'📱'},
+    {k:'小区群',ico:'🏘️'},
+    {k:'抖音/小红书',ico:'🎵'},
+    {k:'微信视频号',ico:'🎬'},
+    {k:'其他方式',ico:'💡'},
+    {k:'多平台',ico:'✨'},
+  ];
+  var typeHtml=typeStats.map(function(t){
+    var n=dayRecs.filter(function(r){return r.type===t.k}).length;
+    return n>0?'<span>'+t.ico+' '+t.k+'：'+n+'人</span>':'';
+  }).filter(Boolean).join('');
+  document.getElementById('overallProg').innerHTML=
+    '<div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px"><span>'+fmtDate(date)+' 完成进度</span>'+
+    '<span style="font-weight:600;color:'+c+'">'+done+' / '+total+' 人完成</span></div>'+
+    '<div class="pb"><div class="pf" style="width:'+rate+'%;background:'+c+'"></div></div>'+
+    '<div style="display:flex;gap:12px;margin-top:10px;font-size:12px;color:var(--gray);flex-wrap:wrap">'+
+    (typeHtml||'<span>暂无打卡数据</span>')+
+    '</div>';
+
+  if(tChart)tChart.destroy();
+  var allTypes=['朋友圈','小区群','抖音/小红书','微信视频号','其他方式','多平台'];
+  var typeColors=['#1677ff','#52c41a','#ff4d4f','#eb2f96','#fa8c16','#722ed1'];
+  var typeCounts=allTypes.map(function(tp){return dayRecs.filter(function(r){return r.type===tp}).length});
+  var activeLabels=[],activeData=[],activeColors=[];
+  allTypes.forEach(function(tp,i){if(typeCounts[i]>0){activeLabels.push(tp);activeData.push(typeCounts[i]);activeColors.push(typeColors[i])}});
+  tChart=new Chart(document.getElementById('typeChart'),{
+    type:'doughnut',
+    data:{labels:activeLabels.length?activeLabels:['暂无数据'],datasets:[{data:activeLabels.length?activeData:[1],backgroundColor:activeLabels.length?activeColors:['#f0f0f0'],borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11}}}}}
+  });
+
+  var days=[],rates=[],dones=[];
+  for(var i=6;i>=0;i--){
+    var d=new Date();d.setDate(d.getDate()-i);
+    var ds=d.toISOString().split('T')[0];
+    var dr=recs.filter(function(r){return r.date===ds});
+    days.push((d.getMonth()+1)+'/'+(d.getDate()));
+    dones.push(dr.length);
+    rates.push(total?Math.round(dr.length/total*100):0);
+  }
+  if(trChart)trChart.destroy();
+  trChart=new Chart(document.getElementById('trendChart'),{
+    type:'bar',
+    data:{labels:days,datasets:[
+      {label:'完成人数',data:dones,backgroundColor:'rgba(22,119,255,0.7)',yAxisID:'y'},
+      {label:'完成率%',data:rates,type:'line',borderColor:'#52c41a',backgroundColor:'transparent',pointBackgroundColor:'#52c41a',yAxisID:'y1'}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},
+      scales:{y:{beginAtZero:true,title:{display:true,text:'人数'}},y1:{beginAtZero:true,max:100,position:'right',title:{display:true,text:'%'},grid:{drawOnChartArea:false}}}}}
+  });
+
+  document.getElementById('deptProg').innerHTML=depts.map(function(dept){
+    var de=emps.filter(function(e){return e.dept===dept});
+    var dd=dayRecs.filter(function(r){return r.dept===dept}).length;
+    var dr2=de.length?Math.round(dd/de.length*100):0;
+    var col=dr2>=80?'var(--success)':dr2>=50?'var(--warning)':'var(--danger)';
+    return '<div class="dept-row"><div class="dept-name">'+dept+'</div><div class="dept-prog"><div class="pb"><div class="pf" style="width:'+dr2+'%;background:'+col+'"></div></div></div><div class="dept-cnt" style="color:'+col+'">'+dd+'/'+de.length+'人 '+dr2+'%</div></div>';
+  }).join('')||'<div style="color:var(--gray);font-size:13px">暂无部门数据</div>';
+
+  var tb=document.getElementById('dashTb');tb.innerHTML='';
+  var emp2=document.getElementById('dashEmpty');
+  if(dayRecs.length===0&&emps.length===0){emp2.style.display='block';return}
+  emp2.style.display='none';
+  dayRecs.forEach(function(r){
+    tb.innerHTML+='<tr><td><b>'+r.name+'</b></td><td>'+r.dept+'</td><td>'+ti(r.type)+' '+r.type+'</td><td>'+r.submit_time+'</td>'+
+    '<td>'+(r.img?'<img class="thumb" src="'+r.img+'" onclick="openLb(this.src)">':'<div class="no-img">📷</div>')+'</td>'+
+    '<td style="color:var(--text-sub)">'+(r.remark||'-')+'</td><td><span class="badge bs">✅ 已完成</span></td></tr>';
+  });
+  var doneNames={};dayRecs.forEach(function(r){doneNames[r.name]=1});
+  emps.filter(function(e){return!doneNames[e.name]}).forEach(function(e){
+    tb.innerHTML+='<tr style="opacity:.6"><td><b>'+e.name+'</b></td><td>'+e.dept+'</td><td>-</td><td>-</td><td><div class="no-img">📷</div></td><td>-</td><td><span class="badge be">❌ 未完成</span></td></tr>';
+  });
+}
+
+function renderRecs(){
+  var date=document.getElementById('recDate').value;
+  var dept=document.getElementById('recDept').value;
+  var type=document.getElementById('recType').value;
+  var kw=document.getElementById('recKw').value.trim().toLowerCase();
+  var filtered=S.records.slice();
+  if(date)filtered=filtered.filter(function(r){return r.date===date});
+  if(dept)filtered=filtered.filter(function(r){return r.dept===dept});
+  if(type)filtered=filtered.filter(function(r){return r.type===type});
+  if(kw)filtered=filtered.filter(function(r){return r.name.toLowerCase().indexOf(kw)>=0});
+  var tb=document.getElementById('recTb'),emp=document.getElementById('recEmpty');
+  document.getElementById('recCnt').textContent='共 '+filtered.length+' 条记录';
+  if(filtered.length===0){tb.innerHTML='';emp.style.display='block';return}
+  emp.style.display='none';
+  tb.innerHTML=filtered.map(function(r,i){
+    return '<tr><td style="color:var(--gray)">'+(i+1)+'</td><td>'+fmtDate(r.date)+'</td><td><b>'+r.name+'</b></td><td>'+r.dept+'</td>'+
+    '<td>'+ti(r.type)+' '+r.type+'</td><td>'+r.submit_time+'</td>'+
+    '<td>'+(r.img?'<img class="thumb" src="'+r.img+'" onclick="openLb(this.src)">':'<div class="no-img">📷</div>')+'</td>'+
+    '<td style="color:var(--text-sub);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(r.remark||'-')+'</td>'+
+    '<td>'+
+    (r.img?'<button class="btn btn-o btn-sm" onclick="openLb(\''+r.img.replace(/'/g,"\\'")+'\')" style="margin-right:4px">查看</button>':'')+
+    '<button class="btn btn-sm" style="background:#fff2f0;color:var(--danger);border:1px solid #ffa39e" onclick="delRec(\''+r.date+'\','+r.id+')">删除</button>'+
+    '</td></tr>';
+  }).join('');
+}
+
+async function delRec(date, id){
+  if(!confirm('确认删除该打卡记录？'))return;
+  
+  try {
+    await apiRequest('/records?date=' + date + '&id=' + id, {
+      method: 'DELETE',
+    });
+    
+    S.records=S.records.filter(function(r){return!(r.date===date&&r.id===id)});
+    renderDash();
+    renderRecs();
+    updateMyStatus();
+    toast('已删除');
+  } catch (error) {
+    toast(error.message || '删除失败', 'error');
+  }
+}
+
+function renderEmps(){
+  var depts=S.departments,emps=S.employees;
+  document.getElementById('deptTags').innerHTML=depts.map(function(d){
+    return '<span class="etag">'+d+'<span class="del" onclick="delDept(\''+d+'\')">×</span></span>';
+  }).join('')||'<span style="color:var(--gray);font-size:13px">暂无部门</span>';
+
+  document.getElementById('empByDept').innerHTML=depts.map(function(dept){
+    var es=emps.filter(function(e){return e.dept===dept});
+    return '<div style="margin-bottom:14px"><div style="font-size:13px;font-weight:600;color:var(--text-sub);margin-bottom:6px">🏢 '+dept+'（'+es.length+'人）</div>'+
+    '<div class="etags">'+
+    (es.length?es.map(function(e){return '<span class="etag" style="background:#f6ffed;color:#389e0d;border-color:#b7eb8f">'+e.name+'<span class="del" onclick="delEmp(\''+e.name+'\')">×</span></span>'}).join('')
+    :'<span style="font-size:12px;color:var(--gray)">暂无员工</span>')+
+    '</div></div>';
+  }).join('');
+
+  var sel=document.getElementById('newEmpDept'),old=sel.value;
+  sel.innerHTML='<option value="">选择部门</option>';
+  depts.forEach(function(d){var o=document.createElement('option');o.value=o.textContent=d;sel.appendChild(o)});
+  sel.value=old;
+}
+
+async function addDept(){
+  var name=document.getElementById('newDept').value.trim();
+  if(!name){toast('请输入部门名称','error');return}
+  
+  try {
+    await apiRequest('/departments', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    });
+    
+    S.departments.push(name);
+    S.departments.sort();
+    document.getElementById('newDept').value='';
+    refreshSel();
+    renderEmps();
+    renderDash();
+    toast('部门添加成功');
+  } catch (error) {
+    toast(error.message || '添加失败', 'error');
+  }
+}
+
+async function delDept(name){
+  if(!confirm('确认删除部门 "'+name+'"？'))return;
+  
+  try {
+    await apiRequest('/departments?name=' + encodeURIComponent(name), {
+      method: 'DELETE',
+    });
+    
+    S.departments=S.departments.filter(function(d){return d!==name});
+    S.employees=S.employees.filter(function(e){return e.dept!==name});
+    refreshSel();
+    renderEmps();
+    renderDash();
+    toast('部门已删除');
+  } catch (error) {
+    toast(error.message || '删除失败', 'error');
+  }
+}
+
+async function addEmp(){
+  var name=document.getElementById('newEmpName').value.trim();
+  var dept=document.getElementById('newEmpDept').value;
+  if(!name){toast('请输入员工姓名','error');return}
+  if(!dept){toast('请选择部门','error');return}
+  
+  try {
+    await apiRequest('/employees', {
+      method: 'POST',
+      body: JSON.stringify({ name, dept }),
+    });
+    
+    var newId=S.employees.length>0?Math.max.apply(null,S.employees.map(function(e){return e.id}))+1:1;
+    S.employees.push({id:newId,name:name,dept:dept});
+    S.employees.sort(function(a,b){return a.dept.localeCompare(b.dept)||a.name.localeCompare(b.name)});
+    document.getElementById('newEmpName').value='';
+    refreshSel();
+    renderEmps();
+    renderDash();
+    toast('员工添加成功');
+  } catch (error) {
+    toast(error.message || '添加失败', 'error');
+  }
+}
+
+async function delEmp(name){
+  if(!confirm('确认删除员工 "'+name+'"？'))return;
+  
+  try {
+    await apiRequest('/employees?name=' + encodeURIComponent(name), {
+      method: 'DELETE',
+    });
+    
+    S.employees=S.employees.filter(function(e){return e.name!==name});
+    refreshSel();
+    renderEmps();
+    renderDash();
+    toast('员工已删除');
+  } catch (error) {
+    toast(error.message || '删除失败', 'error');
+  }
+}
+
+function toggleBatch(){var b=document.getElementById('batchBox');b.style.display=b.style.display==='none'?'block':'none'}
+
+async function doBatch(){
+  var lines=document.getElementById('batchTxt').value.trim().split('\n');
+  var list=[];
+  lines.forEach(function(line){
+    var p=line.split(',').map(function(s){return s.trim()});
+    if(p.length>=2&&p[0]&&p[1])list.push({name:p[0],dept:p[1]});
+  });
+  if(!list.length){toast('请输入有效数据','error');return}
+  
+  try {
+    const result = await apiRequest('/employees', {
+      method: 'POST',
+      body: JSON.stringify({ list }),
+    });
+    
+    // 重新加载员工数据
+    const empData = await apiRequest('/employees');
+    S.employees = empData.employees || [];
+    
+    // 重新加载部门数据
+    const deptData = await apiRequest('/departments');
+    S.departments = deptData.departments || [];
+    
+    document.getElementById('batchBox').style.display='none';
+    document.getElementById('batchTxt').value='';
+    refreshSel();
+    renderEmps();
+    renderDash();
+    toast(result.message || '导入成功');
+  } catch (error) {
+    toast(error.message || '导入失败', 'error');
+  }
+}
+
+function openLb(src){if(!src)return;document.getElementById('lbImg').src=src;document.getElementById('lb').classList.add('open')}
+function closeLb(){document.getElementById('lb').classList.remove('open')}
+
+function exportReport(){
+  var date=document.getElementById('dashDate').value;
+  var dayRecs=S.records.filter(function(r){return r.date===date});
+  var total=S.employees.length,done=dayRecs.length,rate=total?Math.round(done/total*100):0;
+  var allTypes=['朋友圈','小区群','抖音/小红书','微信视频号','其他方式','多平台'];
+  var typeIcons={'朋友圈':'📱','小区群':'🏘️','抖音/小红书':'🎵','微信视频号':'🎬','其他方式':'💡','多平台':'✨'};
+  var txt='📢 每日宣传任务完成情况报告\n日期：'+fmtDate(date)+'\n';
+  txt+='━━━━━━━━━━━━━━━━━━━━━━\n';
+  txt+='应完成：'+total+'人 | 已完成：'+done+'人 | 未完成：'+(total-done)+'人 | 完成率：'+rate+'%\n';
+  var typeLine=allTypes.filter(function(tp){return dayRecs.filter(function(r){return r.type===tp}).length>0})
+    .map(function(tp){return typeIcons[tp]+tp+'：'+dayRecs.filter(function(r){return r.type===tp}).length+'人'}).join(' | ');
+  if(typeLine)txt+='渠道分布：'+typeLine+'\n';
+  txt+='\n';
+  S.departments.forEach(function(dept){
+    var de=S.employees.filter(function(e){return e.dept===dept});
+    var dd=dayRecs.filter(function(r){return r.dept===dept});
+    txt+='【'+dept+'】（'+dd.length+'/'+de.length+'人完成）\n';
+    dd.forEach(function(r){txt+='  ✅ '+r.name+' - '+(typeIcons[r.type]||'')+r.type+' - '+r.submit_time+'\n'});
+    var dn={};dd.forEach(function(r){dn[r.name]=1});
+    de.filter(function(e){return!dn[e.name]}).forEach(function(e){txt+='  ❌ '+e.name+' - 未完成\n'});
+    txt+='\n';
+  });
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
+  a.download='宣传打卡报告_'+date+'.txt';a.click();toast('报表已导出');
+}
+
+async function exportCSV(){
+  var date=document.getElementById('recDate').value;
+  
+  try {
+    // 获取所有记录
+    const data = await apiRequest('/records?all=true');
+    var filtered = data.records || [];
+    
+    if (date) {
+      filtered = filtered.filter(function(r){return r.date===date});
+    }
+    
+    var csv='\uFEFF序号,日期,姓名,部门,宣传方式,提交时间,备注\n';
+    filtered.forEach(function(r,i){csv+=(i+1)+','+r.date+','+r.name+','+r.dept+','+r.type+','+r.submit_time+',"'+(r.remark||'').replace(/"/g,'""')+'"\n'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    a.download='宣传打卡记录_'+(date||'全部')+'.csv';a.click();toast('数据已导出');
+  } catch (error) {
+    toast('导出失败：' + error.message, 'error');
+  }
+}
+</script>
+</body>
+</html>
